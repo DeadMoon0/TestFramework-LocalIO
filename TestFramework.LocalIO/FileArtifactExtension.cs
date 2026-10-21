@@ -127,7 +127,7 @@ public static class FileArtifactExtension
     /// <summary>
     /// Returns an assertion handle for a file artifact in a completed run.
     /// </summary>
-    public static ArtifactHandle<FileArtifactData> FileArtifact(this TimelineRun run, ArtifactIdentifier identifier)
+    public static ArtifactHandle<FileArtifactData> FileArtifact(this IRunView run, ArtifactIdentifier identifier)
         => run.Artifact<FileArtifactData>(identifier);
 
     /// <summary>
