@@ -49,8 +49,8 @@ public class LocalIoSample
 	{
 		Timeline timeline = Timeline.Create()
 			.UseRunDirectory()
-			.Trigger(LocalIOExt.Trigger.Cmd(Var.Const("echo hello > out.txt")))
-			.WaitForEvent(LocalIOExt.Events.FileExists(Var.Const("out.txt")))
+			.Trigger(LocalIOExt.Trigger.Cmd("echo hello > out.txt"))
+			.WaitForEvent(LocalIOExt.Events.FileExists("out.txt"))
 			.WithTimeout(TimeSpan.FromSeconds(10))
 			.Build();
 

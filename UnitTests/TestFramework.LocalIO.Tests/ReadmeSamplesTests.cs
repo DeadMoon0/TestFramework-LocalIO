@@ -20,9 +20,9 @@ public class ReadmeSamplesTests
     {
         Timeline timeline = Timeline.Create()
             .UseRunDirectory()
-            .Trigger(LocalIOExt.Trigger.Cmd(Var.Const("echo hello > out.txt")))
-            .WaitForEvent(LocalIOExt.Events.FileExists(Var.Const("out.txt"))).WithTimeout(TimeSpan.FromSeconds(10))
-            .RegisterArtifact("outFile", LocalIOExt.Artifacts.FileRef(Var.Const("out.txt")))
+            .Trigger(LocalIOExt.Trigger.Cmd("echo hello > out.txt"))
+            .WaitForEvent(LocalIOExt.Events.FileExists("out.txt")).WithTimeout(TimeSpan.FromSeconds(10))
+            .RegisterArtifact("outFile", LocalIOExt.Artifacts.FileRef("out.txt"))
             .Build();
 
         TimelineRun run = await timeline.SetupRun().RunAsync();
@@ -38,8 +38,8 @@ public class ReadmeSamplesTests
     {
         Timeline timeline = Timeline.Create()
             .UseRunDirectory()
-            .Trigger(LocalIOExt.Trigger.Cmd(Var.Const("echo hello > out.txt")))
-            .WaitForEvent(LocalIOExt.Events.FileExists(Var.Const("out.txt")))
+            .Trigger(LocalIOExt.Trigger.Cmd("echo hello > out.txt"))
+            .WaitForEvent(LocalIOExt.Events.FileExists("out.txt"))
             .WithTimeout(TimeSpan.FromSeconds(10))
             .Build();
 
@@ -83,7 +83,7 @@ public class ReadmeSamplesTests
             File.WriteAllText(outputPath, "ready");
 
             Timeline timeline = Timeline.Create()
-                .WaitForEvent(LocalIOExt.Events.FileExists(Var.Const(outputPath)))
+                .WaitForEvent(LocalIOExt.Events.FileExists(outputPath))
                 .WithTimeout(TimeSpan.FromSeconds(10))
                 .Build();
 
@@ -133,7 +133,7 @@ public class ReadmeSamplesTests
             File.WriteAllText(Path.Combine(tempDir, "c.csv"), "c");
 
             Timeline timeline = Timeline.Create()
-                .FindArtifacts("exports", new FileArtifactFolderFinder(Var.Const(tempDir)))
+                .FindArtifacts("exports", new FileArtifactFolderFinder(tempDir))
                 .Build();
 
             TimelineRun run = await timeline.SetupRun().RunAsync();
@@ -159,7 +159,7 @@ public class ReadmeSamplesTests
     [Fact]
     public void FilePath_BeforeTheRunResolvesTheReference_ExplainsItself()
     {
-        FileArtifactReference reference = LocalIOExt.Artifacts.FileRef(Var.Const("out.txt"));
+        FileArtifactReference reference = LocalIOExt.Artifacts.FileRef("out.txt");
 
         FrameworkStateException exception = Assert.Throws<FrameworkStateException>(() => reference.FilePath);
         Assert.Contains("not resolved yet", exception.Message, StringComparison.OrdinalIgnoreCase);

@@ -22,9 +22,9 @@ using TestFramework.LocalIO;
 
 Timeline timeline = Timeline.Create()
     .UseRunDirectory()
-    .Trigger(LocalIOExt.Trigger.Cmd(Var.Const("echo hello > out.txt")))
-    .WaitForEvent(LocalIOExt.Events.FileExists(Var.Const("out.txt"))).WithTimeout(TimeSpan.FromSeconds(10))
-    .RegisterArtifact("outFile", LocalIOExt.Artifacts.FileRef(Var.Const("out.txt")))
+    .Trigger(LocalIOExt.Trigger.Cmd("echo hello > out.txt"))
+    .WaitForEvent(LocalIOExt.Events.FileExists("out.txt")).WithTimeout(TimeSpan.FromSeconds(10))
+    .RegisterArtifact("outFile", LocalIOExt.Artifacts.FileRef("out.txt"))
     .Build();
 
 TimelineRun run = await timeline.SetupRun().RunAsync();
@@ -37,7 +37,7 @@ string content = run.ArtifactStore.GetFileArtifact("outFile").Last.DataAsUtf8Str
 run directory, and removes it during cleanup. Every relative LocalIO path - command working
 directory, `FileExists(...)` target, artifact reference - then resolves inside it, so concurrent runs
 cannot read, overwrite, or delete each other's files. Pass a root with
-`UseRunDirectory(Var.Const(myRoot))` when the directory must live somewhere specific.
+`UseRunDirectory(myRoot)` when the directory must live somewhere specific.
 
 Without `UseRunDirectory()`, relative paths keep resolving against the process-wide
 `Environment.CurrentDirectory` at run time. That is the documented legacy fallback, not a
@@ -55,7 +55,7 @@ using TestFramework.Core.Variables;
 using TestFramework.LocalIO;
 
 Timeline timeline = Timeline.Create()
-    .WaitForEvent(LocalIOExt.Events.FileExists(Var.Const(outputPath)))
+    .WaitForEvent(LocalIOExt.Events.FileExists(outputPath))
     .WithTimeout(TimeSpan.FromSeconds(10))
     .Build();
 ```

@@ -79,7 +79,7 @@
     Prefer stable output paths scoped to the test environment.
     Keep shell commands readable; if a command string is too dense, consider extracting the setup around it instead of obscuring the timeline.
     Use artifact identifiers that communicate what the file is, not only where it is.
-    Prefer ordinary C# constants or locals for repeated path fragments, and keep `Var.Const(...)` inline when a one-off value does not deserve a separate timeline variable.
+    Prefer ordinary C# constants or locals for repeated path fragments, and pass a one-off value inline as a plain string; it converts to a constant variable on its own.
 </style_guide>
 
 <sample_patterns>
