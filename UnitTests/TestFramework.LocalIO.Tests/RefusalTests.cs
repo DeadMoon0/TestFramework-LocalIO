@@ -28,9 +28,7 @@ public class RefusalTests
             .WithTimeout(TimeSpan.FromSeconds(5))
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
-
-        TimelineRunFailedException exception = Assert.Throws<TimelineRunFailedException>(() => run.EnsureRanToCompletion());
+        TimelineRunFailedException exception = await Assert.ThrowsAsync<TimelineRunFailedException>(() => timeline.SetupRun().RunAsync());
         Assert.Contains(exception.FailedSteps, step =>
             ExceptionChainContains(step.StepException, "rooted but not fully qualified"));
     }
@@ -52,12 +50,12 @@ public class RefusalTests
                 .Trigger(new RetargetRunDirectoryStep(victim))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("root", root)
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.True(File.Exists(Path.Combine(victim, "precious.txt")), "The cleanup delete followed a rewritten variable into a directory the run did not create.");
+                .RunAsync(run =>
+                {
+                    Assert.True(File.Exists(Path.Combine(victim, "precious.txt")), "The cleanup delete followed a rewritten variable into a directory the run did not create.");
+                });
         }
         finally
         {
@@ -105,11 +103,9 @@ public class RefusalTests
                 .FindArtifact("single", new FileArtifactFolderFinder(Var.Ref<string>("folder")))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            TimelineRunFailedException exception = await Assert.ThrowsAsync<TimelineRunFailedException>(() => timeline.SetupRun()
                 .AddVariable("folder", folder)
-                .RunAsync();
-
-            TimelineRunFailedException exception = Assert.Throws<TimelineRunFailedException>(() => run.EnsureRanToCompletion());
+                .RunAsync());
             Assert.Contains(exception.FailedSteps, step =>
                 ExceptionChainContains(step.StepException, "a.txt")
                 && ExceptionChainContains(step.StepException, "b.txt")

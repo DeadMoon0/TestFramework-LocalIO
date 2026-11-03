@@ -27,10 +27,10 @@ Timeline timeline = Timeline.Create()
     .RegisterArtifact("outFile", LocalIOExt.Artifacts.FileRef("out.txt"))
     .Build();
 
-TimelineRun run = await timeline.SetupRun().RunAsync();
-
-run.EnsureRanToCompletion();
-string content = run.ArtifactStore.GetFileArtifact("outFile").Last.DataAsUtf8String;
+await timeline.SetupRun().RunAsync(run =>
+{
+    string content = run.ArtifactStore.GetFileArtifact("outFile").Last.DataAsUtf8String;
+});
 ```
 
 `UseRunDirectory()` creates `tf-localio-<guid>` under the system temp directory, publishes it as the
@@ -69,9 +69,10 @@ to spot.
 using TestFramework.Core.Timelines;
 using TestFramework.LocalIO;
 
-TimelineRun run = await timeline.SetupRun().AddFileArtifact("inputFile", inputPath, "hello world").RunAsync();
-
-string content = run.ArtifactStore.GetFileArtifact("inputFile").Last.DataAsUtf8String;
+await timeline.SetupRun().AddFileArtifact("inputFile", inputPath, "hello world").RunAsync(run =>
+{
+    string content = run.ArtifactStore.GetFileArtifact("inputFile").Last.DataAsUtf8String;
+});
 ```
 
 Run-builder artifacts are set up before the timeline itself starts, so they cannot see the run
@@ -95,14 +96,13 @@ Timeline timeline = Timeline.Create()
     .GetStandardError("commandStdErr")
     .Build();
 
-TimelineRun run = await timeline.SetupRun()
+await timeline.SetupRun()
     .AddVariable("cmdCommand", "echo hello&&echo warning 1>&2")
-    .RunAsync();
-
-run.EnsureRanToCompletion();
-
-string? stdOut = run.VariableStore.GetVariable<string>("commandStdOut");
-string? stdErr = run.VariableStore.GetVariable<string>("commandStdErr");
+    .RunAsync(run =>
+    {
+        string? stdOut = run.VariableStore.GetVariable<string>("commandStdOut");
+        string? stdErr = run.VariableStore.GetVariable<string>("commandStdErr");
+    });
 ```
 
 `GetCommandResult`, `GetExitCode`, `GetCommand`, and `GetWorkingDirectory` bind the remaining parts

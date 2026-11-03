@@ -29,11 +29,11 @@ public class CommandTriggerTests
             .Trigger(LocalIOExt.Trigger.Exec(Var.Const("printf"), Var.Const("%s"), Var.Const(value))).Label("exec")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
-
-        run.EnsureRanToCompletion();
-        CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("exec").LastResult.Result);
-        Assert.Equal(value, result.StandardOutput);
+        await timeline.SetupRun().RunAsync(run =>
+        {
+            CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("exec").LastResult.Result);
+            Assert.Equal(value, result.StandardOutput);
+        });
     }
 
     [WindowsFact]
@@ -52,12 +52,12 @@ public class CommandTriggerTests
                 .Trigger(LocalIOExt.Trigger.Exec(Var.Const("findstr"), Var.Const("/L"), Var.Const("/C:" + value), Var.Const(file))).Label("exec")
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
-
-            run.EnsureRanToCompletion();
-            CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("exec").LastResult.Result);
-            Assert.Equal(0, result.ExitCode);
-            Assert.Equal(value, result.StandardOutput.TrimEnd());
+            await timeline.SetupRun().RunAsync(run =>
+            {
+                CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("exec").LastResult.Result);
+                Assert.Equal(0, result.ExitCode);
+                Assert.Equal(value, result.StandardOutput.TrimEnd());
+            });
         }
         finally
         {
@@ -72,12 +72,12 @@ public class CommandTriggerTests
             .Trigger(LocalIOExt.Trigger.Exec(Var.Const("hostname"))).Label("exec")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
-
-        run.EnsureRanToCompletion();
-        CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("exec").LastResult.Result);
-        Assert.Equal(0, result.ExitCode);
-        Assert.False(string.IsNullOrWhiteSpace(result.StandardOutput));
+        await timeline.SetupRun().RunAsync(run =>
+        {
+            CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("exec").LastResult.Result);
+            Assert.Equal(0, result.ExitCode);
+            Assert.False(string.IsNullOrWhiteSpace(result.StandardOutput));
+        });
     }
 
     [Fact]
@@ -90,11 +90,13 @@ public class CommandTriggerTests
             .Trigger(LocalIOExt.Trigger.ExecIn(Var.Const(workingDirectory), Var.Const(program))).Label("exec")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
-
-        Exception failure = Assert.IsType<FrameworkConfigurationException>(run.Step("exec").LastResult.Exception);
-        Assert.Contains(program, failure.Message, StringComparison.Ordinal);
-        Assert.Contains(workingDirectory, failure.Message, StringComparison.Ordinal);
+        await timeline.SetupRun().RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            Exception failure = Assert.IsType<FrameworkConfigurationException>(run.Step("exec").LastResult.Exception);
+            Assert.Contains(program, failure.Message, StringComparison.Ordinal);
+            Assert.Contains(workingDirectory, failure.Message, StringComparison.Ordinal);
+        });
     }
 
     [Fact]
@@ -106,10 +108,12 @@ public class CommandTriggerTests
             .Trigger(LocalIOExt.Trigger.Cmd(Var.Const("echo hello"), Var.Const(missing))).Label("cmd")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
-
-        Exception failure = Assert.IsType<FrameworkConfigurationException>(run.Step("cmd").LastResult.Exception);
-        Assert.Contains(missing, failure.Message, StringComparison.Ordinal);
+        await timeline.SetupRun().RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            Exception failure = Assert.IsType<FrameworkConfigurationException>(run.Step("cmd").LastResult.Exception);
+            Assert.Contains(missing, failure.Message, StringComparison.Ordinal);
+        });
     }
 
     [Fact]
@@ -124,11 +128,13 @@ public class CommandTriggerTests
                 .WithTimeout(TimeSpan.FromSeconds(3)).Label("cmd")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
-
-        StepResultGeneric result = run.Step("cmd").LastResult;
-        Assert.Equal(StepState.Timeout, result.State);
-        Assert.Contains("started-the-work", result.Exception?.Message, StringComparison.Ordinal);
+        await timeline.SetupRun().RunAsync(run =>
+        {
+            run.ExpectIncomplete();
+            StepResultGeneric result = run.Step("cmd").LastResult;
+            Assert.Equal(StepState.Timeout, result.State);
+            Assert.Contains("started-the-work", result.Exception?.Message, StringComparison.Ordinal);
+        });
     }
 
     [Fact]

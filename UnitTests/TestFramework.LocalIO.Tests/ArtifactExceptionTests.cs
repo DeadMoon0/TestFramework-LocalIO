@@ -34,17 +34,18 @@ public class ArtifactExceptionTests
     [Fact]
     public async Task TimelineRun_TypedArtifactSelection_UsesFriendlyTypeMismatchException()
     {
-        TimelineRun run = await Timeline.Create()
+        await Timeline.Create()
             .SetupArtifact("file")
             .Build()
             .SetupRun()
             .AddFileArtifact("file", Path.Combine(Path.GetTempPath(), $"typed-artifact-{Guid.NewGuid():N}.txt"), "payload")
-            .RunAsync();
+            .RunAsync(run =>
+            {
+                ArtifactTypeMismatchException ex = Assert.Throws<ArtifactTypeMismatchException>(() => run.Artifact<MismatchArtifactData>("file").Select(_ => "ignored"));
 
-        ArtifactTypeMismatchException ex = Assert.Throws<ArtifactTypeMismatchException>(() => run.Artifact<MismatchArtifactData>("file").Select(_ => "ignored"));
-
-        Assert.Contains("file", ex.Message);
-        Assert.Contains(nameof(FileArtifactData), ex.ToString());
+                Assert.Contains("file", ex.Message);
+                Assert.Contains(nameof(FileArtifactData), ex.ToString());
+            });
     }
 
     private sealed class MismatchArtifactReference : ArtifactReference<MismatchArtifactReference, MismatchArtifactDescriber, MismatchArtifactData>

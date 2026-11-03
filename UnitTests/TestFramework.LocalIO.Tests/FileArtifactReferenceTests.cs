@@ -47,14 +47,13 @@ public class FileArtifactReferenceTests
                 .SetVariable("path", decoyPath)
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("path", pinnedPath)
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-
-            Assert.True(File.Exists(decoyPath), "Cleanup followed the rebound variable and deleted the wrong file.");
-            Assert.False(File.Exists(pinnedPath), "Cleanup did not delete the file the reference was pinned to.");
+                .RunAsync(run =>
+                {
+                    Assert.True(File.Exists(decoyPath), "Cleanup followed the rebound variable and deleted the wrong file.");
+                    Assert.False(File.Exists(pinnedPath), "Cleanup did not delete the file the reference was pinned to.");
+                });
         }
         finally
         {
@@ -79,17 +78,16 @@ public class FileArtifactReferenceTests
                 .RegisterArtifact("file", reference)
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
-
-            run.EnsureRanToCompletion();
-
-            // The run pins its own copy of the reference, not the instance registered on the
-            // timeline. That is what keeps two runs of one timeline from sharing pinned state, so
-            // the resolved path is read from the run's artifact - the declaration stays unresolved.
-            ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference> artifact =
-                run.ArtifactStore.GetFileArtifact("file");
-            Assert.Equal($"File: \"{filePath}\"", artifact.Reference.ToString());
-            Assert.Equal("File: (unresolved)", reference.ToString());
+            await timeline.SetupRun().RunAsync(run =>
+            {
+                // The run pins its own copy of the reference, not the instance registered on the
+                // timeline. That is what keeps two runs of one timeline from sharing pinned state, so
+                // the resolved path is read from the run's artifact - the declaration stays unresolved.
+                ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference> artifact =
+                    run.ArtifactStore.GetFileArtifact("file");
+                Assert.Equal($"File: \"{filePath}\"", artifact.Reference.ToString());
+                Assert.Equal("File: (unresolved)", reference.ToString());
+            });
         }
         finally
         {
@@ -109,15 +107,14 @@ public class FileArtifactReferenceTests
                 .SetupArtifact("file")
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddFileArtifact("file", filePath, "written by setup")
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-
-            ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference> artifact = run.ArtifactStore.GetFileArtifact("file");
-            Assert.Equal($"File: \"{filePath}\"", artifact.Reference.ToString());
-            Assert.False(File.Exists(filePath), "The setup artifact should have been removed during cleanup.");
+                .RunAsync(run =>
+                {
+                    ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference> artifact = run.ArtifactStore.GetFileArtifact("file");
+                    Assert.Equal($"File: \"{filePath}\"", artifact.Reference.ToString());
+                    Assert.False(File.Exists(filePath), "The setup artifact should have been removed during cleanup.");
+                });
         }
         finally
         {

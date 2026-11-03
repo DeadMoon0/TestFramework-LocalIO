@@ -25,18 +25,18 @@ public class RunDirectoryTests
             .RegisterArtifact("outFile", LocalIOExt.Artifacts.FileRef(Var.Const("out.txt")))
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
+        await timeline.SetupRun().RunAsync(run =>
+        {
+            Assert.Contains("hello", run.ArtifactStore.GetFileArtifact("outFile").Last.DataAsUtf8String, StringComparison.OrdinalIgnoreCase);
 
-        run.EnsureRanToCompletion();
-        Assert.Contains("hello", run.ArtifactStore.GetFileArtifact("outFile").Last.DataAsUtf8String, StringComparison.OrdinalIgnoreCase);
+            Assert.True(run.VariableStore.TryGetVariable<string>("cwd", out string? workingDirectory));
+            Assert.Contains("tf-localio-", workingDirectory);
+            Assert.Equal(Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar), Path.GetDirectoryName(workingDirectory!.TrimEnd(Path.DirectorySeparatorChar)));
 
-        Assert.True(run.VariableStore.TryGetVariable<string>("cwd", out string? workingDirectory));
-        Assert.Contains("tf-localio-", workingDirectory);
-        Assert.Equal(Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar), Path.GetDirectoryName(workingDirectory!.TrimEnd(Path.DirectorySeparatorChar)));
-
-        Assert.True(run.VariableStore.TryGetVariable<string>("localIoRunDirectory", out string? runDirectory));
-        Assert.Equal(workingDirectory, runDirectory);
-        Assert.False(Directory.Exists(runDirectory), "The run directory survived the cleanup stage.");
+            Assert.True(run.VariableStore.TryGetVariable<string>("localIoRunDirectory", out string? runDirectory));
+            Assert.Equal(workingDirectory, runDirectory);
+            Assert.False(Directory.Exists(runDirectory), "The run directory survived the cleanup stage.");
+        });
     }
 
     [Fact]
@@ -50,14 +50,14 @@ public class RunDirectoryTests
                 .UseRunDirectory(Var.Ref<string>("root"))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("root", root)
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.True(run.VariableStore.TryGetVariable<string>("localIoRunDirectory", out string? runDirectory));
-            Assert.Equal(root, Path.GetDirectoryName(runDirectory));
-            Assert.False(Directory.Exists(runDirectory));
+                .RunAsync(run =>
+                {
+                    Assert.True(run.VariableStore.TryGetVariable<string>("localIoRunDirectory", out string? runDirectory));
+                    Assert.Equal(root, Path.GetDirectoryName(runDirectory));
+                    Assert.False(Directory.Exists(runDirectory));
+                });
         }
         finally
         {
@@ -80,10 +80,10 @@ public class RunDirectoryTests
                 .RegisterArtifact("legacy", LocalIOExt.Artifacts.FileRef(Var.Const("legacy.txt")))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.Equal("legacy", run.ArtifactStore.GetFileArtifact("legacy").Last.DataAsUtf8String);
+            await timeline.SetupRun().RunAsync(run =>
+            {
+                Assert.Equal("legacy", run.ArtifactStore.GetFileArtifact("legacy").Last.DataAsUtf8String);
+            });
         }
         finally
         {
@@ -107,10 +107,10 @@ public class RunDirectoryTests
                 .MarkReadonly()
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.True(File.Exists(preExisting), "A readonly artifact was deleted during cleanup.");
+            await timeline.SetupRun().RunAsync(run =>
+            {
+                Assert.True(File.Exists(preExisting), "A readonly artifact was deleted during cleanup.");
+            });
         }
         finally
         {
@@ -134,12 +134,12 @@ public class RunDirectoryTests
                 .FindArtifact("file", new FileArtifactFolderFinder(Var.Ref<string>("folder")))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("folder", tempDir)
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.False(File.Exists(discovered), "Teardown deletes a discovered file unless the timeline marks it readonly.");
+                .RunAsync(run =>
+                {
+                    Assert.False(File.Exists(discovered), "Teardown deletes a discovered file unless the timeline marks it readonly.");
+                });
         }
         finally
         {
@@ -162,12 +162,12 @@ public class RunDirectoryTests
                 .MarkReadonly()
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("folder", tempDir)
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.True(File.Exists(discovered), "MarkReadonly() is the author's decision and nothing may overrule it.");
+                .RunAsync(run =>
+                {
+                    Assert.True(File.Exists(discovered), "MarkReadonly() is the author's decision and nothing may overrule it.");
+                });
         }
         finally
         {
@@ -190,12 +190,12 @@ public class RunDirectoryTests
                 .MarkReadonly()
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("folder", tempDir)
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.Equal(2, Directory.EnumerateFiles(tempDir).Count());
+                .RunAsync(run =>
+                {
+                    Assert.Equal(2, Directory.EnumerateFiles(tempDir).Count());
+                });
         }
         finally
         {
@@ -213,12 +213,12 @@ public class RunDirectoryTests
             .FindArtifacts("many", new FileArtifactFolderFinder(Var.Ref<string>("folder")))
             .Build();
 
-        TimelineRun run = await timeline.SetupRun()
+        await timeline.SetupRun()
             .AddVariable("folder", missingFolder)
-            .RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.Empty(run.ArtifactStore.GetAll());
+            .RunAsync(run =>
+            {
+                Assert.Empty(run.ArtifactStore.GetAll());
+            });
     }
 
     private static string CreateTempDirectory()

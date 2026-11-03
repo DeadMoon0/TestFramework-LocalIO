@@ -31,15 +31,15 @@ public class LocalIOAdvancedTests
                 .Label("cmd")
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("cmd", "if exist marker.txt (exit /b 0) else (exit /b 1)")
                 .AddVariable("cwd", tempDir)
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result);
-            Assert.Equal(0, result.ExitCode);
-            Assert.Equal(tempDir, result.WorkingDirectory);
+                .RunAsync(run =>
+                {
+                    CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result);
+                    Assert.Equal(0, result.ExitCode);
+                    Assert.Equal(tempDir, result.WorkingDirectory);
+                });
         }
         finally
         {
@@ -57,10 +57,10 @@ public class LocalIOAdvancedTests
             .Label("cmd")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
-
-        run.EnsureRanToCompletion();
-        Assert.Equal(7, Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result).ExitCode);
+        await timeline.SetupRun().RunAsync(run =>
+        {
+            Assert.Equal(7, Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result).ExitCode);
+        });
     }
 
     [WindowsFact]
@@ -83,26 +83,25 @@ public class LocalIOAdvancedTests
                 .GetWorkingDirectory("cmdWorkingDirectory")
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
+            await timeline.SetupRun().RunAsync(run =>
+            {
+                Assert.True(run.VariableStore.TryGetVariable<CmdResultContext>("cmdResult", out CmdResultContext? result));
+                Assert.NotNull(result);
+                Assert.Equal(3, result!.ExitCode);
+                Assert.Contains("hello", result.StandardOutput, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("warning", result.StandardError, StringComparison.OrdinalIgnoreCase);
 
-            run.EnsureRanToCompletion();
-
-            Assert.True(run.VariableStore.TryGetVariable<CmdResultContext>("cmdResult", out CmdResultContext? result));
-            Assert.NotNull(result);
-            Assert.Equal(3, result!.ExitCode);
-            Assert.Contains("hello", result.StandardOutput, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("warning", result.StandardError, StringComparison.OrdinalIgnoreCase);
-
-            Assert.True(run.VariableStore.TryGetVariable<int>("cmdExitCode", out int exitCode));
-            Assert.Equal(3, exitCode);
-            Assert.True(run.VariableStore.TryGetVariable<string>("cmdStdOut", out string? stdOut));
-            Assert.Contains("hello", stdOut, StringComparison.OrdinalIgnoreCase);
-            Assert.True(run.VariableStore.TryGetVariable<string>("cmdStdErr", out string? stdErr));
-            Assert.Contains("warning", stdErr, StringComparison.OrdinalIgnoreCase);
-            Assert.True(run.VariableStore.TryGetVariable<string>("cmdText", out string? command));
-            Assert.Equal("echo hello&&echo warning 1>&2&&exit /b 3", command);
-            Assert.True(run.VariableStore.TryGetVariable<string>("cmdWorkingDirectory", out string? workingDirectory));
-            Assert.Equal(tempDir, workingDirectory);
+                Assert.True(run.VariableStore.TryGetVariable<int>("cmdExitCode", out int exitCode));
+                Assert.Equal(3, exitCode);
+                Assert.True(run.VariableStore.TryGetVariable<string>("cmdStdOut", out string? stdOut));
+                Assert.Contains("hello", stdOut, StringComparison.OrdinalIgnoreCase);
+                Assert.True(run.VariableStore.TryGetVariable<string>("cmdStdErr", out string? stdErr));
+                Assert.Contains("warning", stdErr, StringComparison.OrdinalIgnoreCase);
+                Assert.True(run.VariableStore.TryGetVariable<string>("cmdText", out string? command));
+                Assert.Equal("echo hello&&echo warning 1>&2&&exit /b 3", command);
+                Assert.True(run.VariableStore.TryGetVariable<string>("cmdWorkingDirectory", out string? workingDirectory));
+                Assert.Equal(tempDir, workingDirectory);
+            });
         }
         finally
         {
@@ -130,9 +129,7 @@ public class LocalIOAdvancedTests
                 .WithTimeout(TimeSpan.FromMilliseconds(100))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
-
-            TimelineRunFailedException exception = Assert.Throws<TimelineRunFailedException>(() => run.EnsureRanToCompletion());
+            TimelineRunFailedException exception = await Assert.ThrowsAsync<TimelineRunFailedException>(() => timeline.SetupRun().RunAsync());
 
             Assert.Contains(exception.FailedSteps, step => step.StepException is TimeoutException);
             Assert.False(File.Exists(sentinelPath), "The command process was still alive when the run returned.");
@@ -163,12 +160,12 @@ public class LocalIOAdvancedTests
                 .Label("cmd")
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.Equal(0, Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result).ExitCode);
-            Assert.True(File.Exists(outputPath), "The redirection never produced a file, so the command was tokenized.");
-            Assert.Equal("hello world", File.ReadAllText(outputPath).Trim());
+            await timeline.SetupRun().RunAsync(run =>
+            {
+                Assert.Equal(0, Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result).ExitCode);
+                Assert.True(File.Exists(outputPath), "The redirection never produced a file, so the command was tokenized.");
+                Assert.Equal("hello world", File.ReadAllText(outputPath).Trim());
+            });
         }
         finally
         {
@@ -194,13 +191,13 @@ public class LocalIOAdvancedTests
                 .WithTimeout(TimeSpan.FromSeconds(60))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
-
-            run.EnsureRanToCompletion();
-            CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result);
-            Assert.Equal(0, result.ExitCode);
-            Assert.Equal(lineCount, result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
-            Assert.Contains($"line-{lineCount - 1:D6}", result.StandardOutput, StringComparison.Ordinal);
+            await timeline.SetupRun().RunAsync(run =>
+            {
+                CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result);
+                Assert.Equal(0, result.ExitCode);
+                Assert.Equal(lineCount, result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+                Assert.Contains($"line-{lineCount - 1:D6}", result.StandardOutput, StringComparison.Ordinal);
+            });
         }
         finally
         {
@@ -221,14 +218,14 @@ public class LocalIOAdvancedTests
                 .FindArtifact("file", new FileArtifactFolderFinder(Var.Ref<string>("folder")))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("folder", tempDir)
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference> artifact = Assert.Single(
-                run.ArtifactStore.GetAll().Cast<ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference>>());
-            Assert.Equal("hello", artifact.Last.DataAsUtf8String);
+                .RunAsync(run =>
+                {
+                    ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference> artifact = Assert.Single(
+                        run.ArtifactStore.GetAll().Cast<ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference>>());
+                    Assert.Equal("hello", artifact.Last.DataAsUtf8String);
+                });
         }
         finally
         {
@@ -247,12 +244,12 @@ public class LocalIOAdvancedTests
                 .FindArtifact("file", new FileArtifactFolderFinder(Var.Ref<string>("folder")))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("folder", tempDir)
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.Empty(run.ArtifactStore.GetAll());
+                .RunAsync(run =>
+                {
+                    Assert.Empty(run.ArtifactStore.GetAll());
+                });
         }
         finally
         {
@@ -273,17 +270,17 @@ public class LocalIOAdvancedTests
                 .FindArtifactsAs(["file0", "file1"], new FileArtifactFolderFinder(Var.Ref<string>("folder")))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("folder", tempDir)
-                .RunAsync();
+                .RunAsync(run =>
+                {
+                    FileArtifactData[] data = run.ArtifactStore.GetAll()
+                        .Cast<ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference>>()
+                        .Select(x => x.Last)
+                        .ToArray();
 
-            run.EnsureRanToCompletion();
-            FileArtifactData[] data = run.ArtifactStore.GetAll()
-                .Cast<ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference>>()
-                .Select(x => x.Last)
-                .ToArray();
-
-            Assert.Equal(2, data.Length);
+                    Assert.Equal(2, data.Length);
+                });
         }
         finally
         {
@@ -304,18 +301,17 @@ public class LocalIOAdvancedTests
                 .FindArtifacts("file", new FileArtifactFolderFinder(Var.Ref<string>("folder")))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("folder", tempDir)
-                .RunAsync();
+                .RunAsync(run =>
+                {
+                    string[] identifiers = run.ArtifactStore.GetAll()
+                        .Select(x => x.Identifier.Identifier)
+                        .ToArray();
 
-            run.EnsureRanToCompletion();
-
-            string[] identifiers = run.ArtifactStore.GetAll()
-                .Select(x => x.Identifier.Identifier)
-                .ToArray();
-
-            Assert.Contains("file_0", identifiers);
-            Assert.Contains("file_1", identifiers);
+                    Assert.Contains("file_0", identifiers);
+                    Assert.Contains("file_1", identifiers);
+                });
         }
         finally
         {
@@ -336,11 +332,9 @@ public class LocalIOAdvancedTests
                 .FindArtifactsAs(["file0"], new FileArtifactFolderFinder(Var.Ref<string>("folder")))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            TimelineRunFailedException exception = await Assert.ThrowsAsync<TimelineRunFailedException>(() => timeline.SetupRun()
                 .AddVariable("folder", tempDir)
-                .RunAsync();
-
-            TimelineRunFailedException exception = Assert.Throws<TimelineRunFailedException>(() => run.EnsureRanToCompletion());
+                .RunAsync());
 
             Assert.Contains(exception.FailedSteps, step =>
                 step.StepException is ArtifactCountMismatchException artifactCountMismatchException &&
@@ -358,11 +352,9 @@ public class LocalIOAdvancedTests
     {
         string path = Path.Combine(CreateTempDirectory(), "sample.txt");
 
-        TimelineRun run = await Timeline.Create().Build().SetupRun()
+        await Timeline.Create().Build().SetupRun()
             .AddFileArtifact("file", path, "hello")
-            .RunAsync();
-
-        Assert.Equal("hello", run.ArtifactStore.GetFileArtifact("file").Last.DataAsUtf8String);
+            .RunAsync(run => Assert.Equal("hello", run.ArtifactStore.GetFileArtifact("file").Last.DataAsUtf8String));
     }
 
     [Fact]
@@ -370,11 +362,9 @@ public class LocalIOAdvancedTests
     {
         string path = Path.Combine(CreateTempDirectory(), "sample.bin");
 
-        TimelineRun run = await Timeline.Create().Build().SetupRun()
+        await Timeline.Create().Build().SetupRun()
             .AddFileArtifact("file", path, [1, 2, 3])
-            .RunAsync();
-
-        Assert.Equal(new byte[] { 1, 2, 3 }, run.ArtifactStore.GetFileArtifact("file").Last.Content.ToArray());
+            .RunAsync(run => Assert.Equal(new byte[] { 1, 2, 3 }, run.ArtifactStore.GetFileArtifact("file").Last.Content.ToArray()));
     }
 
     [Fact]
@@ -382,13 +372,14 @@ public class LocalIOAdvancedTests
     {
         Timeline timeline = Timeline.Create().Build();
 
-        TimelineRun run = await timeline.SetupRun()
+        await timeline.SetupRun()
             .AddArtifact("file", LocalIOExt.Artifacts.FileRef(Var.Const("sample.txt")), new FileArtifactData([1, 2, 3]))
-            .RunAsync();
+            .RunAsync(run =>
+            {
+                ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference> resolved = run.ArtifactStore.GetFileArtifact("file");
 
-        ArtifactInstance<FileArtifactDescriber, FileArtifactData, FileArtifactReference> resolved = run.ArtifactStore.GetFileArtifact("file");
-
-        Assert.Equal(new byte[] { 1, 2, 3 }, resolved.Last.Content.ToArray());
+                Assert.Equal(new byte[] { 1, 2, 3 }, resolved.Last.Content.ToArray());
+            });
     }
 
     private static string CreateTempDirectory()

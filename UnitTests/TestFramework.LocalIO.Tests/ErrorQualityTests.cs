@@ -33,9 +33,7 @@ public class ErrorQualityTests
                 .Label("wait")
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
-
-            TimelineRunFailedException exception = Assert.Throws<TimelineRunFailedException>(() => run.EnsureRanToCompletion());
+            TimelineRunFailedException exception = await Assert.ThrowsAsync<TimelineRunFailedException>(() => timeline.SetupRun().RunAsync());
             TimeoutException timeout = Assert.IsType<TimeoutException>(Assert.Single(exception.FailedSteps).StepException);
             Assert.Contains(missingPath, timeout.Message, StringComparison.Ordinal);
             Assert.Contains("working directory", timeout.Message, StringComparison.OrdinalIgnoreCase);
@@ -59,14 +57,13 @@ public class ErrorQualityTests
                 .SetupArtifact("file")
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddFileArtifact("file", LocalIOExt.Artifacts.FileRef(filePath).RemoveParentDirectoryIfEmpty(), "content")
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-
-            Assert.False(File.Exists(filePath));
-            Assert.False(Directory.Exists(nestedDirectory), "Cleanup should remove the directory Setup created.");
+                .RunAsync(run =>
+                {
+                    Assert.False(File.Exists(filePath));
+                    Assert.False(Directory.Exists(nestedDirectory), "Cleanup should remove the directory Setup created.");
+                });
         }
         finally
         {
@@ -89,14 +86,13 @@ public class ErrorQualityTests
                 .SetupArtifact("file")
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddFileArtifact("file", LocalIOExt.Artifacts.FileRef(filePath).RemoveParentDirectoryIfEmpty(), "content")
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-
-            Assert.False(File.Exists(filePath));
-            Assert.True(Directory.Exists(preExistingDirectory), "Cleanup removed a directory the run did not create.");
+                .RunAsync(run =>
+                {
+                    Assert.False(File.Exists(filePath));
+                    Assert.True(Directory.Exists(preExistingDirectory), "Cleanup removed a directory the run did not create.");
+                });
         }
         finally
         {
@@ -111,11 +107,9 @@ public class ErrorQualityTests
             .RegisterArtifact("file", LocalIOExt.Artifacts.FileRef(Var.Ref<string>("path")))
             .Build();
 
-        TimelineRun run = await timeline.SetupRun()
+        TimelineRunFailedException exception = await Assert.ThrowsAsync<TimelineRunFailedException>(() => timeline.SetupRun()
             .AddVariable<string?>("path", null)
-            .RunAsync();
-
-        TimelineRunFailedException exception = Assert.Throws<TimelineRunFailedException>(() => run.EnsureRanToCompletion());
+            .RunAsync());
         // The same sentence FileExists and Cmd give for a null value: the message is the contract, not the type.
         Assert.Contains(exception.FailedSteps, step =>
             step.StepException?.Message.Contains("Variable 'path' resolved to null", StringComparison.Ordinal) == true);

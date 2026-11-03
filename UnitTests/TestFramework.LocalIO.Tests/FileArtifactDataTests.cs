@@ -40,14 +40,13 @@ public class FileArtifactDataTests
     {
         Timeline timeline = Timeline.Create().Build();
 
-        TimelineRun run = await timeline.SetupRun()
+        await timeline.SetupRun()
             .AddFileArtifact("payload", Path.Combine(Path.GetTempPath(), $"localio-data-{Guid.NewGuid():N}.bin"), [7, 8, 9])
-            .RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        ValueHandle<ReadOnlyMemory<byte>> content = run.FileArtifact("payload").Content();
-        content.Should().Match(bytes => bytes.ToArray().SequenceEqual(new byte[] { 7, 8, 9 }), "the handle exposes the artifact bytes");
-        content.Select(bytes => bytes.Length).Should().Be(3);
+            .RunAsync(run =>
+            {
+                ValueHandle<ReadOnlyMemory<byte>> content = run.FileArtifact("payload").Content();
+                content.Should().Match(bytes => bytes.ToArray().SequenceEqual(new byte[] { 7, 8, 9 }), "the handle exposes the artifact bytes");
+                content.Select(bytes => bytes.Length).Should().Be(3);
+            });
     }
 }

@@ -26,13 +26,13 @@ public class FileExistsEventTests
                 .Label("file-exists")
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddVariable("path", path)
                 .AddVariable("delay", TimeSpan.FromMilliseconds(125))
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            Assert.Equal(StepState.Complete, run.Step("file-exists").State);
+                .RunAsync(run =>
+                {
+                    Assert.Equal(StepState.Complete, run.Step("file-exists").State);
+                });
         }
         finally
         {
@@ -51,11 +51,9 @@ public class FileExistsEventTests
             .Label("file-exists")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun()
+        TimelineRunFailedException exception = await Assert.ThrowsAsync<TimelineRunFailedException>(() => timeline.SetupRun()
             .AddVariable<string?>("path", null)
-            .RunAsync();
-
-        TimelineRunFailedException exception = Assert.Throws<TimelineRunFailedException>(() => run.EnsureRanToCompletion());
+            .RunAsync());
         Assert.Contains(exception.FailedSteps, step => step.StepException?.Message.Contains("Variable 'path' resolved to null", StringComparison.Ordinal) == true);
     }
 

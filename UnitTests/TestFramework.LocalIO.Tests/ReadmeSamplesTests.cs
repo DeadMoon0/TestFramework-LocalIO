@@ -25,11 +25,11 @@ public class ReadmeSamplesTests
             .RegisterArtifact("outFile", LocalIOExt.Artifacts.FileRef("out.txt"))
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
-
-        run.EnsureRanToCompletion();
-        string content = run.ArtifactStore.GetFileArtifact("outFile").Last.DataAsUtf8String;
-        Assert.Contains("hello", content, StringComparison.OrdinalIgnoreCase);
+        await timeline.SetupRun().RunAsync(run =>
+        {
+            string content = run.ArtifactStore.GetFileArtifact("outFile").Last.DataAsUtf8String;
+            Assert.Contains("hello", content, StringComparison.OrdinalIgnoreCase);
+        });
     }
 
     // Mirrors the "Quickstart" sample in the root README.md.
@@ -43,9 +43,7 @@ public class ReadmeSamplesTests
             .WithTimeout(TimeSpan.FromSeconds(10))
             .Build();
 
-        TimelineRun run = await timeline.SetupRun().RunAsync();
-
-        run.EnsureRanToCompletion();
+        await timeline.SetupRun().RunAsync();
     }
 
     // Mirrors the "Command Output Assertions" sample in TestFramework.LocalIO/README.md.
@@ -60,16 +58,15 @@ public class ReadmeSamplesTests
             .GetStandardError("commandStdErr")
             .Build();
 
-        TimelineRun run = await timeline.SetupRun()
+        await timeline.SetupRun()
             .AddVariable("cmdCommand", "echo hello&&echo warning 1>&2")
-            .RunAsync();
-
-        run.EnsureRanToCompletion();
-
-        string? stdOut = run.VariableStore.GetVariable<string>("commandStdOut");
-        string? stdErr = run.VariableStore.GetVariable<string>("commandStdErr");
-        Assert.Contains("hello", stdOut, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("warning", stdErr, StringComparison.OrdinalIgnoreCase);
+            .RunAsync(run =>
+            {
+                string? stdOut = run.VariableStore.GetVariable<string>("commandStdOut");
+                string? stdErr = run.VariableStore.GetVariable<string>("commandStdErr");
+                Assert.Contains("hello", stdOut, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("warning", stdErr, StringComparison.OrdinalIgnoreCase);
+            });
     }
 
     [Fact]
@@ -87,9 +84,7 @@ public class ReadmeSamplesTests
                 .WithTimeout(TimeSpan.FromSeconds(10))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
-
-            run.EnsureRanToCompletion();
+            await timeline.SetupRun().RunAsync();
         }
         finally
         {
@@ -107,13 +102,13 @@ public class ReadmeSamplesTests
         {
             Timeline timeline = Timeline.Create().Build();
 
-            TimelineRun run = await timeline.SetupRun()
+            await timeline.SetupRun()
                 .AddFileArtifact("inputFile", inputPath, "hello world")
-                .RunAsync();
-
-            run.EnsureRanToCompletion();
-            string content = run.ArtifactStore.GetFileArtifact("inputFile").Last.DataAsUtf8String;
-            Assert.Equal("hello world", content);
+                .RunAsync(run =>
+                {
+                    string content = run.ArtifactStore.GetFileArtifact("inputFile").Last.DataAsUtf8String;
+                    Assert.Equal("hello world", content);
+                });
         }
         finally
         {
@@ -136,19 +131,18 @@ public class ReadmeSamplesTests
                 .FindArtifacts("exports", new FileArtifactFolderFinder(tempDir))
                 .Build();
 
-            TimelineRun run = await timeline.SetupRun().RunAsync();
+            await timeline.SetupRun().RunAsync(run =>
+            {
+                IReadOnlyList<string> orderedPaths = run.ArtifactStore
+                    .GetFileArtifacts("exports")
+                    .Select(x => x.Reference.FilePath)
+                    .OrderBy(path => path, StringComparer.Ordinal)
+                    .ToList();
 
-            run.EnsureRanToCompletion();
-
-            IReadOnlyList<string> orderedPaths = run.ArtifactStore
-                .GetFileArtifacts("exports")
-                .Select(x => x.Reference.FilePath)
-                .OrderBy(path => path, StringComparer.Ordinal)
-                .ToList();
-
-            Assert.Equal(
-                [Path.Combine(tempDir, "a.csv"), Path.Combine(tempDir, "b.csv"), Path.Combine(tempDir, "c.csv")],
-                orderedPaths);
+                Assert.Equal(
+                    [Path.Combine(tempDir, "a.csv"), Path.Combine(tempDir, "b.csv"), Path.Combine(tempDir, "c.csv")],
+                    orderedPaths);
+            });
         }
         finally
         {

@@ -58,18 +58,18 @@ public sealed class CommandLeftRunningTests : IDisposable
     {
         Stopwatch elapsed = Stopwatch.StartNew();
 
-        TimelineRun run = await Timeline.Create()
+        await Timeline.Create()
             .Trigger(LocalIOExt.Trigger.Cmd(Var.Const(command), Var.Const(_directory))).Label("cmd")
             .WithTimeout(TimeSpan.FromSeconds(60))
             .Build()
             .SetupRun()
-            .RunAsync();
-
-        run.EnsureRanToCompletion();
-        CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result);
-        Assert.Equal(0, result.ExitCode);
-        Assert.Contains("started", result.StandardOutput, StringComparison.Ordinal);
-        Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(20), $"The step waited {elapsed.Elapsed} for a command that had exited.");
+            .RunAsync(run =>
+            {
+                CmdResultContext result = Assert.IsType<CmdResultContext>(run.Step("cmd").LastResult.Result);
+                Assert.Equal(0, result.ExitCode);
+                Assert.Contains("started", result.StandardOutput, StringComparison.Ordinal);
+                Assert.True(elapsed.Elapsed < TimeSpan.FromSeconds(20), $"The step waited {elapsed.Elapsed} for a command that had exited.");
+            });
 
         await AssertChildWasStopped();
     }
@@ -77,14 +77,12 @@ public sealed class CommandLeftRunningTests : IDisposable
     private async Task AssertDeadlineStopsTheChild(string command)
     {
         // Shorter than the pipe grace, so the deadline ends the step while the shell is already gone.
-        TimelineRun run = await Timeline.Create()
+        TimelineRunFailedException failure = await Assert.ThrowsAsync<TimelineRunFailedException>(() => Timeline.Create()
             .Trigger(LocalIOExt.Trigger.Cmd(Var.Const(command), Var.Const(_directory))).Label("cmd")
             .WithTimeout(TimeSpan.FromMilliseconds(800))
             .Build()
             .SetupRun()
-            .RunAsync();
-
-        TimelineRunFailedException failure = Assert.Throws<TimelineRunFailedException>(run.EnsureRanToCompletion);
+            .RunAsync());
         Assert.Contains(failure.FailedSteps, step => step.StepException is TimeoutException);
 
         await AssertChildWasStopped();

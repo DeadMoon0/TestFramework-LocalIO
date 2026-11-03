@@ -86,7 +86,7 @@
     Command plus artifact pattern:
     - trigger a local command
     - register the expected output file as an artifact
-    - inspect the artifact after the run completes
+    - inspect the artifact in the RunAsync(run => ...) callback, once the run has completed
 
     File wait pattern:
     - wait for LocalIOExt.Events.FileExists(...)

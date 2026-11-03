@@ -54,9 +54,7 @@ public class LocalIoSample
 			.WithTimeout(TimeSpan.FromSeconds(10))
 			.Build();
 
-		TimelineRun run = await timeline.SetupRun().RunAsync();
-
-		run.EnsureRanToCompletion();
+		await timeline.SetupRun().RunAsync();
 	}
 }
 ```
