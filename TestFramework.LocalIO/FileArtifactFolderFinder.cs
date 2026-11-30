@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using TestFramework.Core.Artifacts;
+using TestFramework.Core.Steps.Options;
 using TestFramework.Core.Exceptions;
 using TestFramework.Core.Logging;
 using TestFramework.Core.Variables;
@@ -62,6 +63,13 @@ public class FileArtifactFolderFinder(VariableReference<string> folderPath) : Ar
         }
 
         return Task.FromResult<ArtifactFinderResult?>(new ArtifactFinderResult(new FileArtifactReference(files[0])));
+    }
+
+    /// <inheritdoc />
+    public override void DeclareIO(StepIOContract contract)
+    {
+        ArgumentNullException.ThrowIfNull(contract);
+        contract.Input(folderPath);
     }
 
     /// <summary>
