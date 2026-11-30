@@ -4,7 +4,7 @@
 		<TargetFrameworks>net8.0;net10.0</TargetFrameworks>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 		<Title>TestFramework.LocalIO</Title>
-		<Version>0.6.0</Version>
+		<Version>0.7.0</Version>
 		<Authors>DeadMoon0</Authors>
 		<Product>TestFramework</Product>
 		<Description>Manage your Local IO with a Framework Timeline.</Description>
@@ -16,7 +16,7 @@
 		<PackageTags>Test;UnitTest;IntegrationTest;Framework;Fluent;Timeline;Local;IO</PackageTags>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<Copyright>Copyright (c) DeadMoon0 2026</Copyright>
-		<PackageReleaseNotes>Needs TestFramework.Core 0.8.0. The run handles take IRunView instead of TimelineRun, so they work in AssertAfterStep checks and in RunAsync's callback; rebuild code compiled against the previous version.</PackageReleaseNotes>
+		<PackageReleaseNotes>Needs TestFramework.Core 0.9.0. The folder finder declares its folder variable, so a missing one is refused while the run is planned.</PackageReleaseNotes>
 	</PropertyGroup>
 
 	<ItemGroup>
